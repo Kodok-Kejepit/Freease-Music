@@ -59,7 +59,8 @@ object Backup {
     fun parse(json: String): BackupData {
         val root = runCatching { JSONObject(json) }.getOrElse { throw IllegalArgumentException("Berkas bukan cadangan Freease") }
         require(root.optString("format") == FORMAT) { "Berkas bukan cadangan Freease" }
-        require(root.optInt("version", 0) in 1..VERSION) { "Versi cadangan tidak didukung" }
+        // Versi apa pun ≥ 1 diterima (kolom asing dilewati), supaya cadangan dari app lama/baru maupun web tetap bisa dipulihkan.
+        require(root.optInt("version", 0) >= 1) { "Berkas cadangan rusak (tanpa nomor versi)" }
         val liked = root.optJSONArray("liked").songs()
         val playlists = root.optJSONArray("playlists").objects().map { p ->
             BackupPlaylist(

@@ -230,13 +230,21 @@ class FeaturesTest {
     }
 
     @Test fun backupRejectsForeignFiles() {
-        for (bad in listOf("bukan json", "{}", """{"format":"lain","version":1}""", """{"format":"freease-backup","version":99}""")) {
+        for (bad in listOf("bukan json", "{}", """{"format":"lain","version":1}""", """{"format":"freease-backup"}""", """{"format":"freease-backup","version":0}""")) {
             try {
                 Backup.parse(bad)
                 fail("seharusnya ditolak: $bad")
             } catch (_: IllegalArgumentException) {
             }
         }
+    }
+
+    /** Cadangan dari app/web versi lain (nomor versi lebih baru, kolom tambahan) tetap bisa dipulihkan. */
+    @Test fun backupFromOtherVersionsIsAccepted() {
+        val json = """{"format":"freease-backup","version":3,"liked":[{"id":"x","title":"T","artist":"A","durationSec":200}],"disliked":[{"id":"y"}],"history":[["x",1700000000000,90000]]}"""
+        val d = Backup.parse(json)
+        assertEquals(listOf("x"), d.liked.map { it.id })
+        assertEquals(1, d.history.size)
     }
 
     @Test fun backupSkipsBrokenEntries() {

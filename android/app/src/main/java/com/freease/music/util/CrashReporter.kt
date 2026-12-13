@@ -93,10 +93,14 @@ object CrashReporter {
         dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(MAX_FILES)?.forEach { it.delete() }
     }
 
-    /** Laporan yang belum pernah ditampilkan ke pengguna, atau null kalau tidak ada. */
+    /**
+     * Laporan yang belum pernah ditampilkan, HANYA untuk app yang benar-benar berhenti (crash/ANR).
+     * "Macet > 10 detik" dan "dihentikan sistem karena memori" sering terjadi saat app di latar (HP
+     * membekukan/menutup app di belakang) dan bukan crash; keduanya tetap tercatat di Pengaturan.
+     */
     fun pendingReport(context: Context): String? {
         val ack = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_ACK, 0)
-        return collect(context, since = ack)
+        return collect(context, since = ack, seriousOnly = true)
     }
 
     /** Laporan terbaru (untuk menu Pengaturan), termasuk yang sudah pernah ditampilkan. */
@@ -107,21 +111,27 @@ object CrashReporter {
             .putLong(KEY_ACK, System.currentTimeMillis()).apply()
     }
 
-    private fun collect(context: Context, since: Long): String? {
+    private fun collect(context: Context, since: Long, seriousOnly: Boolean = false): String? {
         val parts = mutableListOf<Pair<Long, String>>()
         if (::dir.isInitialized) {
-            dir.listFiles()?.filter { it.lastModified() > since }?.forEach { parts += it.lastModified() to it.readText() }
+            dir.listFiles()?.filter { it.lastModified() > since && (!seriousOnly || it.name.startsWith("crash-")) }
+                ?.forEach { parts += it.lastModified() to it.readText() }
         }
-        if (Build.VERSION.SDK_INT >= 30) parts += exitReasons(context, since)
+        if (Build.VERSION.SDK_INT >= 30) parts += exitReasons(context, since, seriousOnly)
         if (parts.isEmpty()) return null
         return parts.sortedByDescending { it.first }.take(3).joinToString("\n\n──────────\n\n") { it.second }
     }
 
-    private fun exitReasons(context: Context, since: Long): List<Pair<Long, String>> {
+    private val SERIOUS = setOf(
+        ApplicationExitInfo.REASON_ANR, ApplicationExitInfo.REASON_CRASH,
+        ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
+    )
+
+    private fun exitReasons(context: Context, since: Long, seriousOnly: Boolean): List<Pair<Long, String>> {
         if (Build.VERSION.SDK_INT < 30) return emptyList()
         val am = context.getSystemService(ActivityManager::class.java) ?: return emptyList()
         val infos = runCatching { am.getHistoricalProcessExitReasons(context.packageName, 0, 5) }.getOrNull() ?: return emptyList()
-        return infos.filter { it.timestamp > since }.mapNotNull { info ->
+        return infos.filter { it.timestamp > since && (!seriousOnly || it.reason in SERIOUS) }.mapNotNull { info ->
             val kind = when (info.reason) {
                 ApplicationExitInfo.REASON_ANR -> "ANR (aplikasi tidak menanggapi)"
                 ApplicationExitInfo.REASON_CRASH -> "Crash (Java/Kotlin)"
