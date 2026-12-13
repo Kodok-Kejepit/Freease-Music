@@ -1,0 +1,71 @@
+{
+  "name": "freease-desktop",
+  "productName": "Freease",
+  "version": "2.1.1",
+  "description": "Freease untuk Windows, Linux, dan macOS: musik & video YouTube tanpa iklan",
+  "author": "Kodok-Kejepit",
+  "license": "MIT",
+  "homepage": "https://freease.cloud",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "cloud.freease.desktop",
+    "productName": "Freease",
+    "artifactName": "Freease-${version}-${os}-${arch}.${ext}",
+    "files": [
+      "main.js",
+      "preload.js",
+      "build/icon.png"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Freease"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Audio",
+      "maintainer": "Kodok-Kejepit <kodok-kejepit@users.noreply.github.com>"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.music",
+      "identity": null
+    }
+  },
+  "allowScripts": {
+    "electron@45.7.0": true,
+    "electron-winstaller": false
+  }
+}
